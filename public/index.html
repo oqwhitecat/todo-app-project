@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Todo App</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: #f0f2f5; color: #1c1e21; margin: 0; }
+        .container { max-width: 680px; margin: 20px auto; padding: 16px; }
+        h1 { color: #1877f2; text-align: center; }
+        .card { background-color: #fff; border-radius: 8px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.2); margin-bottom: 20px; }
+        textarea, .comment-input input { width: 100%; border: 1px solid #ccd0d5; border-radius: 6px; padding: 12px; font-size: 16px; box-sizing: border-box; }
+        button { background-color: #1877f2; color: #fff; border: none; border-radius: 6px; padding: 10px 16px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 10px; width: 100%; transition: background-color 0.2s; }
+        button:hover { background-color: #166fe5; }
+        button:disabled { background-color: #a0bdf1; cursor: not-allowed; }
+        .post p { margin: 0 0 12px 0; font-size: 18px; line-height: 1.5; }
+        .post-actions { display: flex; flex-wrap: wrap; gap: 10px; border-top: 1px solid #e9ebee; padding-top: 8px; }
+        .post-actions button { background: none; border: none; cursor: pointer; font-weight: bold; color: #606770; font-size: 14px; padding: 8px; width: auto; margin-top: 0; }
+        .post-actions button:hover { background-color: #f2f3f5; border-radius: 4px; }
+        .comment-section { border-top: 1px solid #e9ebee; margin-top: 10px; padding-top: 10px; }
+        .comment { background-color: #f0f2f5; border-radius: 18px; padding: 8px 12px; margin-bottom: 8px; }
+        .comment-input { display: flex; gap: 8px; margin-top: 8px; }
+        
+        /* --- Styles for Modal (เพิ่มใหม่) --- */
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.6); }
+        .modal-content { background-color: #fff; margin: 15% auto; padding: 20px; border-radius: 8px; width: 80%; max-width: 500px; position: relative; }
+        .close-button { color: #aaa; position: absolute; top: 10px; right: 20px; font-size: 28px; font-weight: bold; }
+        .close-button:hover, .close-button:focus { color: black; text-decoration: none; cursor: pointer; }
+        .modal-body ul { list-style-type: none; padding: 0; }
+        .modal-body li { padding: 8px; border-bottom: 1px solid #eee; }
+        .modal-body li:last-child { border-bottom: none; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Todo Feed</h1>
+
+        <div class="card">
+            <textarea id="postMessage" placeholder="คุณกำลังคิดอะไรอยู่?"></textarea>
+            <!-- เพิ่ม ID ให้ปุ่มโพสต์ -->
+            <button id="postButton" onclick="createPost()">โพสต์</button>
+        </div>
+
+        <div class="card">
+             <button onclick="viewClassmates(68)">ดูสมาชิกชั้นปี 68</button>
+        </div>
+
+        <div id="postsContainer"></div>
+    </div>
+
+    <!-- Modal HTML Structure (เพิ่มใหม่) -->
+    <div id="classmatesModal" class="modal">
+        <div class="modal-content">
+            <span class="close-button" onclick="closeModal()">&times;</span>
+            <h2 id="modalTitle"></h2>
+            <div id="modalBody"></div>
+        </div>
+    </div>
+
+    <script>
+        const postsContainer = document.getElementById('postsContainer');
+        const postMessageInput = document.getElementById('postMessage');
+        const modal = document.getElementById('classmatesModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalBody = document.getElementById('modalBody');
+
+        // ฟังก์ชันสำหรับดึงโพสต์
+        async function fetchPosts() { /* โค้ดเดิม ไม่ต้องแก้ไข */ }
+
+        // ฟังก์ชันสำหรับสร้างโพสต์ (อัปเดตใหม่)
+        async function createPost() {
+            const message = postMessageInput.value;
+            if (!message.trim()) return;
+
+            const postButton = document.getElementById('postButton');
+
+            // --- Improvement 1: Button Feedback ---
+            postButton.disabled = true;
+            postButton.textContent = 'กำลังโพสต์...';
+
+            try {
+                await fetch('/api/posts', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: message })
+                });
+                postMessageInput.value = '';
+                fetchPosts();
+            } catch (error) {
+                console.error('Failed to create post:', error);
+                alert('เกิดข้อผิดพลาดในการโพสต์!');
+            } finally {
+                // คืนค่าปุ่มให้เป็นปกติ ไม่ว่าจะสำเร็จหรือล้มเหลว
+                postButton.disabled = false;
+                postButton.textContent = 'โพสต์';
+            }
+        }
+        
+        // ฟังก์ชันสำหรับดูสมาชิก (อัปเดตใหม่)
+        async function viewClassmates(year) {
+            try {
+                const response = await fetch(`/api/users/year/${year}`);
+                const users = await response.json();
+                
+                modalTitle.textContent = `สมาชิกชั้นปี ${year}`;
+                modalBody.innerHTML = ''; // เคลียร์ข้อมูลเก่า
+
+                if (users.length === 0) {
+                    modalBody.innerHTML = '<p>ไม่พบข้อมูลสมาชิก</p>';
+                } else {
+                    const userList = document.createElement('ul');
+                    users.forEach(user => {
+                        const listItem = document.createElement('li');
+                        listItem.textContent = `${user.name} (${user.studentId})`;
+                        userList.appendChild(listItem);
+                    });
+                    modalBody.appendChild(userList);
+                }
+                
+                modal.style.display = 'block'; // แสดง Modal
+            } catch (error) {
+                console.error('Failed to fetch classmates:', error);
+                alert('เกิดข้อผิดพลาดในการดึงข้อมูลสมาชิก');
+            }
+        }
+
+        // ฟังก์ชันสำหรับปิด Modal (เพิ่มใหม่)
+        function closeModal() {
+            modal.style.display = 'none';
+        }
+
+        // ปิด Modal เมื่อคลิกพื้นที่สีเทาด้านนอก (เพิ่มใหม่)
+        window.onclick = function(event) {
+            if (event.target == modal) {
+                closeModal();
+            }
+        }
+
+        // --- โค้ดส่วนที่เหลือเหมือนเดิมทั้งหมด ---
+        // (คัดลอกส่วนที่เหลือมาเพื่อให้โค้ดสมบูรณ์)
+        async function likePost(postId) { await fetch(`/api/posts/${postId}/like`, { method: 'POST' }); fetchPosts(); }
+        async function unlikePost(postId) { await fetch(`/api/posts/${postId}/unlike`, { method: 'POST' }); fetchPosts(); }
+        async function addComment(postId) { const commentInput = document.getElementById(`comment-text-${postId}`); const text = commentInput.value; if (!text.trim()) return; await fetch(`/api/posts/${postId}/comments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text }) }); commentInput.value = ''; fetchPosts(); }
+        async function fetchPosts() { const response = await fetch('/api/posts'); const posts = await response.json(); postsContainer.innerHTML = ''; posts.forEach(post => { const postElement = document.createElement('div'); postElement.className = 'card post'; let commentsHtml = ''; post.comments.forEach(comment => { commentsHtml += `<div class="comment">${comment.text}</div>`; }); postElement.innerHTML = `<p>${post.message}</p><div class="post-actions"><button onclick="likePost(${post.id})">👍 Like (${post.likes.length})</button><button onclick="unlikePost(${post.id})">👎 Unlike</button></div><div class="comment-section">${commentsHtml}<div class="comment-input"><input type="text" id="comment-text-${post.id}" placeholder="เขียนคอมเมนต์..."><button style="width: auto;" onclick="addComment(${post.id})">ส่ง</button></div></div>`; postsContainer.appendChild(postElement); }); }
+        window.onload = fetchPosts;
+
+    </script>
+
+</body>
+</html>
